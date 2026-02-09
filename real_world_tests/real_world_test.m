@@ -1,0 +1,87 @@
+%% GERÇEK DÜNYA TESTİ (U-NET)
+% Üst klasördeki 'Model.mat' ve yardımcı fonksiyonları kullanır.
+
+% --- 1. YOL VE BAĞIMLILIK AYARLARI ---
+addpath('..'); % Bir üst klasördeki dosyaları gör
+addpath('../utils');
+addpath('../models');
+
+% Model Kontrolü ve Yükleme
+if ~exist('net', 'var')
+    disp('>> net modeli hafızada yok. Model aranıyor...');
+    if exist('Model.mat', 'file')
+        load('../models/Model.mat');
+    elseif exist('../Model.mat', 'file') % Üst klasöre bak
+        load('../models/Model.mat');
+    else
+        error('HATA: Model.mat dosyası bulunamadı! Lütfen dosya konumunu kontrol edin.');
+    end
+    disp('>> Model başarıyla yüklendi.');
+end
+
+% Veri Seti Kontrolü (Hafızada yoksa üst klasörden çağır)
+if ~exist('dsNoisyTest', 'var')
+    disp('>> Test verisi (dsNoisyTest) bulunamadı. veri_hazirlama.m çalıştırılıyor...');
+    if exist('../veri_hazirlama.m', 'file')
+        run('../veri_hazirlama.m');
+    else
+        error('HATA: veri_hazirlama.m bulunamadı!');
+    end
+end
+
+% --- KAYIT YERİ AYARLARI ---
+% Script artık 'real_world_tests' klasöründe olduğu için, 
+% çıktıları hemen yanına 'U-Net outputs' klasörüne kaydedelim.
+outputFolder = fullfile(pwd, 'U-Net outputs');
+
+if ~exist(outputFolder, 'dir')
+    mkdir(outputFolder);
+    disp(['>> Klasör oluşturuldu: ', outputFolder]);
+else
+    disp(['>> Kayıt yeri: ', outputFolder]);
+end
+% ---------------------------
+
+% 2. Test setinden rastgele bir dosya seçelim
+idx = randi(length(dsNoisyTest.Files)); 
+
+[noisyAudio, info] = read(subset(dsNoisyTest, idx));
+[cleanAudio, ~]    = read(subset(dsCleanTest, idx));
+
+disp(['Seçilen Dosya: ', info.FileName]);
+disp(['Ses Süresi: ', num2str(length(noisyAudio)/16000), ' saniye']);
+
+% 3. SİHİRLİ DOKUNUŞ: denoise_flexible kullanıyoruz
+disp('Yapay Zeka (U-Net) tüm dosyayı işliyor...');
+
+% Üst klasördeki fonksiyon çağrılır
+denoisedAudio = denoise_flexible(net, noisyAudio);
+
+% Boyut Eşitleme
+minLen = min([length(denoisedAudio), length(cleanAudio), length(noisyAudio)]);
+denoisedAudio = denoisedAudio(1:minLen);
+cleanAudio = cleanAudio(1:minLen);
+noisyAudio = noisyAudio(1:minLen);
+
+% 4. Dosyaları Kaydet
+fs = 16000;
+audiowrite(fullfile(outputFolder, 'Test_UNet_Gurultulu.wav'), noisyAudio, fs);
+audiowrite(fullfile(outputFolder, 'Test_UNet_Temizlenmis.wav'), denoisedAudio, fs);
+audiowrite(fullfile(outputFolder, 'Test_UNet_Gercek.wav'), cleanAudio, fs);
+
+disp('Dosyalar başarıyla kaydedildi!');
+
+% 5. Grafik ve Dinleme
+t = (0:length(noisyAudio)-1)/fs; 
+figure('Name', 'U-Net Gerçek Dünya Testi', 'NumberTitle', 'off');
+
+subplot(3,1,1); plot(t, noisyAudio); title('1. Gürültülü Ses'); ylim([-1 1]);
+subplot(3,1,2); plot(t, denoisedAudio); title('2. U-Net Temizliği'); ylim([-1 1]);
+subplot(3,1,3); plot(t, cleanAudio); title('3. Gerçek Temiz Ses'); ylim([-1 1]);
+
+disp('------------------------------------------------');
+disp('Dosyalar kaydedildi! Sırayla çalınıyor...');
+
+disp('>>> 1. Gürültülü Ses...'); sound(noisyAudio, fs); pause(length(noisyAudio)/fs + 1);
+disp('>>> 2. U-NET TEMİZLİĞİ...'); sound(denoisedAudio, fs); pause(length(denoisedAudio)/fs + 1);
+disp('>>> 3. Gerçek Temiz Ses...'); sound(cleanAudio, fs);

@@ -1,0 +1,21 @@
+# Egitim veri seti (~2.1 GB)
+dataset/
+
+# Performans analizi sonuc dosyalari
+performans_analizi/*.mat
+
+# Ornek ses dosyasi
+gürültülü_sees.wav
+
+# MATLAB gecici dosyalar
+*.asv
+*.mex*
+*.mlappinstall
+*.mlpkginstall
+slprj/
+*.slxc
+codegen/
+
+# OS gecici dosyalar
+Thumbs.db
+.DS_Store
